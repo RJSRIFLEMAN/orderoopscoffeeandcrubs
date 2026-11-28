@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Oops! Coffee &amp; Crumbs — Digital Menu Ordering System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Fredoka"', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FDFBF7',
+              100: '#F9F3EA',
+              200: '#F1E4D1',
+              300: '#E5CFAF',
+            },
+            caramel: {
+              400: '#D4945A',
+              500: '#C07A43',
+              600: '#A15E2D',
+            },
+            espresso: {
+              700: '#5C3A21',
+              800: '#462A16',
+              900: '#351F11',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FDFBF7;
+      color: #351F11;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .card-hover {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px -10px rgba(53, 31, 17, 0.14);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(14px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(192, 122, 67, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(192, 122, 67, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(192, 122, 67, 0); }
+    }
+    .new-order-pulse { animation: pulseRing 1.8s infinite; }
+    .glass-cream {
+      background: rgba(253, 251, 247, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-caramel-500 selection:text-white">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 glass-cream border-b border-cream-200/80">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar(true)" aria-label="Buka Menu Navigasi"
+          class="w-10 h-10 rounded-2xl bg-cream-100 hover:bg-cream-200 border border-cream-300/70 flex items-center justify-center text-espresso-900 active:scale-95 transition">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-espresso-800 to-caramel-600 text-cream-50 flex items-center justify-center font-display font-bold text-lg shadow-sm">
+            O!
+          </div>
+          <div>
+            <h1 class="font-display font-bold text-lg sm:text-xl leading-none text-espresso-900 tracking-tight">Oops!</h1>
+            <p class="text-[11px] font-semibold tracking-widest uppercase text-caramel-600 mt-0.5">Coffee &amp; Crumbs</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table Pill & Order Tracker Trigger (Customer Mode) -->
+      <div id="customer-header-controls" class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-cream-100 border border-cream-300 rounded-2xl px-2.5 py-1.5">
+          <i data-lucide="qr-code" class="w-4 h-4 text-caramel-600"></i>
+          <select id="table-selector" onchange="onTableChange(this.value)"
+            class="bg-transparent text-xs sm:text-sm font-bold text-espresso-900 focus:outline-none cursor-pointer pr-1">
+          </select>
+        </div>
+        <button onclick="openTrackerModal()"
+          class="relative flex items-center gap-1.5 bg-espresso-900 hover:bg-espresso-800 text-cream-50 text-xs sm:text-sm font-semibold px-3 py-2 rounded-2xl shadow-sm active:scale-95 transition">
+          <i data-lucide="receipt" class="w-4 h-4 text-caramel-400"></i>
+          <span class="hidden sm:inline">Status</span>
+          <span id="active-order-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-caramel-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+
+      <!-- Staff Mode Indicator -->
+      <div id="staff-header-controls" class="hidden flex items-center gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Portal Staf &amp; Admin
+        </span>
+        <button onclick="switchMode('customer')"
+          class="flex items-center gap-1.5 bg-cream-100 hover:bg-cream-200 border border-cream-300 text-espresso-900 text-xs font-bold px-3 py-2 rounded-2xl transition">
+          <i data-lucide="store" class="w-4 h-4 text-caramel-600"></i>
+          <span>Mode Meja</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HIDDEN SIDEBAR DRAWER (Staff & Admin Protected by Password "YosuaGanteng") -->
+  <div id="sidebar-overlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-espresso-900/45 backdrop-blur-xs z-50 hidden transition-opacity"></div>
+  <aside id="sidebar-drawer" class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-cream-50 border-r border-cream-200 z-50 transform -translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between p-5 shadow-2xl">
+    <div>
+      <div class="flex items-center justify-between pb-4 border-b border-cream-200">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-espresso-900 text-cream-50 flex items-center justify-center font-display font-bold">O!</div>
+          <div>
+            <p class="font-display font-bold text-base text-espresso-900">Oops! Coffee &amp; Crumbs</p>
+            <p class="text-[11px] text-caramel-600 font-medium">Never Tasted This Good</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="w-8 h-8 rounded-xl bg-cream-100 flex items-center justify-center text-espresso-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-5 space-y-2">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-espresso-700/60 px-2">Navigasi Pelanggan</p>
+        <button onclick="switchMode('customer'); toggleSidebar(false);"
+          class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-cream-100 hover:bg-cream-200/80 text-espresso-900 font-semibold text-sm transition text-left">
+          <i data-lucide="coffee" class="w-4 h-4 text-caramel-600"></i>
+          <span>Menu Pemesanan Meja</span>
+        </button>
+        <button onclick="toggleSidebar(false); openTrackerModal();"
+          class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl hover:bg-cream-100 text-espresso-900 font-semibold text-sm transition text-left">
+          <i data-lucide="clock" class="w-4 h-4 text-caramel-600"></i>
+          <span>Lacak Pesanan Meja Ini</span>
+        </button>
+      </div>
+
+      <!-- Protected Staff & Admin Gate -->
+      <div class="mt-6 pt-5 border-t border-cream-200">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-espresso-700/60 px-2 mb-2">Area Internal Barista &amp; Admin</p>
+
+        <div id="staff-lock-box" class="bg-cream-100/90 border border-cream-300 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center gap-2 text-xs font-bold text-espresso-900">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-caramel-600"></i>
+            <span>Akses Terkunci (Khusus Staf)</span>
+          </div>
+          <input id="staff-pass-input" type="password" placeholder="Masukkan kata kunci..."
+            onkeydown="if(event.key==='Enter') unlockStaffPortal()"
+            class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-sm focus:outline-none focus:border-caramel-500" />
+          <p id="staff-pass-error" class="text-[11px] text-red-600 font-semibold hidden">Kata kunci salah. Coba lagi.</p>
+          <button onclick="unlockStaffPortal()"
+            class="w-full py-2.5 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-cream-50 text-xs font-bold transition shadow-xs">
+            Buka Portal Dapur &amp; Admin
+          </button>
+        </div>
+
+        <div id="staff-unlocked-links" class="hidden space-y-2">
+          <button onclick="switchMode('staff'); setStaffTab('kitchen'); toggleSidebar(false);"
+            class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-espresso-900 text-cream-50 font-semibold text-sm transition text-left">
+            <i data-lucide="bell-ring" class="w-4 h-4 text-caramel-400"></i>
+            <span>Dapur Live &amp; Kasir</span>
+          </button>
+          <button onclick="switchMode('staff'); setStaffTab('menu'); toggleSidebar(false);"
+            class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-cream-100 hover:bg-cream-200 text-espresso-900 font-semibold text-sm transition text-left">
+            <i data-lucide="image-plus" class="w-4 h-4 text-caramel-600"></i>
+            <span>Admin Menu &amp; Foto</span>
+          </button>
+          <button onclick="switchMode('staff'); setStaffTab('qr'); toggleSidebar(false);"
+            class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-cream-100 hover:bg-cream-200 text-espresso-900 font-semibold text-sm transition text-left">
+            <i data-lucide="qr-code" class="w-4 h-4 text-caramel-600"></i>
+            <span>20 QR Meja &amp; Laporan</span>
+          </button>
+          <button onclick="lockStaffPortal()"
+            class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-700 hover:bg-red-50 transition mt-2">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Kunci Kembali Akses Staf</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pt-4 border-t border-cream-200 text-[11px] text-espresso-700/75 space-y-1">
+      <p class="font-bold text-espresso-900">@oops._CnC</p>
+      <p>WhatsApp: 085935079379</p>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       PORTAL 1: CUSTOMER QR MENU VIEW (MOBILE-FIRST CREAMY UI)
+       ========================================================= -->
+  <main id="view-customer" class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-4 pb-28">
+    <!-- Hero Banner -->
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-espresso-900 via-espresso-800 to-caramel-600 text-cream-50 p-5 sm:p-7 shadow-lg mb-5">
+      <div class="relative z-10 max-w-xl">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream-50/15 backdrop-blur-xs text-cream-100 text-[11px] font-bold tracking-wide uppercase mb-2.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-caramel-400"></i> Freshly Made, Just For You
+        </span>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold leading-tight">
+          Nikmati Racikan Kopi &amp; Saltbread Hangat
+        </h2>
+        <p class="text-xs sm:text-sm text-cream-200 mt-1.5 leading-relaxed">
+          Pilih menu favorit Anda langsung dari <span id="hero-table-label" class="font-bold text-white underline decoration-caramel-400">Meja 01</span>. Barista kami akan segera menghampiri meja Anda untuk konfirmasi &amp; pembayaran.
+        </p>
+      </div>
+      <div class="absolute -right-8 -bottom-10 w-44 h-44 rounded-full bg-caramel-400/20 blur-2xl pointer-events-none"></div>
+    </section>
+
+    <!-- Search & Category Pills -->
+    <section class="sticky top-16 z-30 bg-cream-50/95 backdrop-blur-md py-2.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 border-b border-cream-200/60 mb-4">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-espresso-700/50 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="customer-search" type="text" oninput="renderCustomerMenu()"
+            placeholder="Cari Signature Aren, Dirty Missu, Saltbread, Combo..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-cream-300 text-sm text-espresso-900 placeholder:text-espresso-700/45 focus:outline-none focus:border-caramel-500 shadow-2xs" />
+        </div>
+      </div>
+      <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2.5 pb-0.5"></div>
+    </section>
+
+    <!-- Menu Grid (2 Columns on Phone, 3-4 on Desktop) -->
+    <section id="customer-menu-container" class="space-y-7"></section>
+  </main>
+
+  <!-- STICKY FLOATING CART BAR (MOBILE & DESKTOP) -->
+  <div id="floating-cart-bar" class="fixed bottom-4 left-3.5 right-3.5 sm:left-auto sm:right-6 sm:w-96 z-40 hidden animate-pop">
+    <button onclick="openCartModal()"
+      class="w-full bg-espresso-900 hover:bg-espresso-800 text-cream-50 rounded-2xl p-3.5 shadow-2xl border border-caramel-500/40 flex items-center justify-between active:scale-[0.99] transition">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-caramel-500 text-white font-display font-bold text-base flex items-center justify-center" id="cart-bar-count">0</div>
+        <div class="text-left">
+          <p class="text-xs text-cream-200 font-medium">Keranjang <span id="cart-bar-table">Meja 01</span></p>
+          <p class="text-sm font-extrabold text-white" id="cart-bar-total">Rp 0</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 bg-cream-50 text-espresso-900 px-3.5 py-2 rounded-xl text-xs font-extrabold">
+        <span>Lihat &amp; Pesan</span>
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </div>
+    </button>
+  </div>
+
+  <!-- =========================================================
+       PORTAL 2: STAFF KITCHEN LIVE & ADMIN BACKOFFICE
+       ========================================================= -->
+  <main id="view-staff" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-16">
+    <!-- Staff Sub-Navigation -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-cream-100 border border-cream-300 p-2 rounded-2xl mb-6">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="tab-btn-kitchen" onclick="setStaffTab('kitchen')"
+          class="staff-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 bg-espresso-900 text-cream-50 transition">
+          <i data-lucide="flame" class="w-4 h-4 text-caramel-400"></i>
+          <span>Dapur Live &amp; Kasir</span>
+          <span id="kitchen-pending-badge" class="px-2 py-0.5 rounded-full bg-caramel-500 text-white text-[11px]">0</span>
+        </button>
+        <button id="tab-btn-menu" onclick="setStaffTab('menu')"
+          class="staff-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 text-espresso-900 hover:bg-cream-200 transition">
+          <i data-lucide="utensils" class="w-4 h-4 text-caramel-600"></i>
+          <span>Admin Menu &amp; Foto</span>
+        </button>
+        <button id="tab-btn-qr" onclick="setStaffTab('qr')"
+          class="staff-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 text-espresso-900 hover:bg-cream-200 transition">
+          <i data-lucide="qr-code" class="w-4 h-4 text-caramel-600"></i>
+          <span>20 QR Meja &amp; Laporan</span>
+        </button>
+      </div>
+
+      <button onclick="playBaristaChime(true)"
+        class="px-3.5 py-2 rounded-xl bg-white border border-cream-300 hover:bg-cream-200/50 text-espresso-900 text-xs font-bold flex items-center gap-1.5 transition">
+        <i data-lucide="volume-2" class="w-4 h-4 text-caramel-600"></i>
+        <span>Tes Suara Bel</span>
+      </button>
+    </div>
+
+    <!-- TAB A: DAPUR LIVE & KASIR -->
+    <section id="staff-tab-kitchen" class="space-y-5">
+      <!-- Live Date Bar + Daily Excel Export + Clear History -->
+      <div class="bg-white border border-cream-300 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-caramel-600">
+            <i data-lucide="calendar" class="w-4 h-4"></i>
+            <span>Operasional Harian Otomatis (Reset Pukul 00:00)</span>
+          </div>
+          <h2 id="live-date-display" class="font-display text-xl sm:text-2xl font-bold text-espresso-900 mt-1">
+            Memuat Tanggal...
+          </h2>
+          <p class="text-xs text-espresso-700/75 mt-0.5">
+            Alur: <span class="font-semibold">Scan QR</span> &rarr; <span class="font-semibold">Masuk Barista</span> &rarr; <span class="font-semibold">Konfirmasi &amp; Bayar di Meja</span> &rarr; <span class="font-semibold">Dibuat &amp; Diantar</span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportDailyOrdersExcel()"
+            class="px-4 py-2.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-2 shadow-xs transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Export Excel Hari Ini (.XLSX)</span>
+          </button>
+          <button onclick="clearOrderHistory()"
+            class="px-3.5 py-2.5 rounded-2xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Hapus History</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white border border-cream-200 rounded-2xl p-4">
+          <p class="text-xs font-semibold text-espresso-700/70">Menunggu Konfirmasi</p>
+          <p id="kpi-waiting" class="font-display text-2xl font-bold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white border border-cream-200 rounded-2xl p-4">
+          <p class="text-xs font-semibold text-espresso-700/70">Sedang Dibuat</p>
+          <p id="kpi-preparing" class="font-display text-2xl font-bold text-caramel-600 mt-1">0</p>
+        </div>
+        <div class="bg-white border border-cream-200 rounded-2xl p-4">
+          <p class="text-xs font-semibold text-espresso-700/70">Selesai Diantar</p>
+          <p id="kpi-completed" class="font-display text-2xl font-bold text-emerald-700 mt-1">0</p>
+        </div>
+        <div class="bg-white border border-cream-200 rounded-2xl p-4">
+          <p class="text-xs font-semibold text-espresso-700/70">Omzet Hari Ini</p>
+          <p id="kpi-revenue" class="font-display text-xl sm:text-2xl font-bold text-espresso-900 mt-1">Rp 0</p>
+        </div>
+      </div>
+
+      <!-- Live Orders Board -->
+      <div id="kitchen-orders-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB B: ADMIN MENU & FOTO -->
+    <section id="staff-tab-menu" class="hidden space-y-5">
+      <div class="bg-white border border-cream-300 rounded-3xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="font-display text-xl font-bold text-espresso-900">Manajemen Menu &amp; Galeri Foto</h3>
+          <p class="text-xs text-espresso-700/75 mt-0.5">Semua foto dan perubahan menu tersimpan permanen di browser dan otomatis ikut ke dalam paket ZIP Vercel.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openAddMenuModal()"
+            class="px-4 py-2.5 rounded-2xl bg-espresso-900 hover:bg-espresso-800 text-cream-50 text-xs font-bold flex items-center gap-2 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-caramel-400"></i>
+            <span>Tambah Menu Baru</span>
+          </button>
+          <button onclick="resetDefaultMenu()"
+            class="px-3.5 py-2.5 rounded-2xl bg-cream-100 hover:bg-cream-200 border border-cream-300 text-espresso-900 text-xs font-bold transition">
+            Reset Menu Bawaan
+          </button>
+        </div>
+      </div>
+
+      <div id="admin-menu-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB C: 20 QR MEJA & EXPORT VERCEL ZIP -->
+    <section id="staff-tab-qr" class="hidden space-y-6">
+      <div class="bg-gradient-to-br from-espresso-900 to-espresso-800 text-cream-50 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
+        <div>
+          <span class="px-2.5 py-1 rounded-full bg-caramel-500/30 text-caramel-400 text-[11px] font-bold uppercase">Siap Deploy ke Vercel</span>
+          <h3 class="font-display text-xl font-bold mt-1.5">Download Paket Repository ZIP</h3>
+          <p class="text-xs text-cream-200 mt-1 max-w-xl">
+            Unduh paket ZIP siap upload ke GitHub &amp; Vercel berisi <code>index.html</code>, <code>vercel.json</code>, <code>README.md</code>, dan folder <code>images/</code> lengkap dengan seluruh foto produk Anda.
+          </p>
+        </div>
+        <button onclick="downloadVercelZip()"
+          class="px-5 py-3 rounded-2xl bg-caramel-500 hover:bg-caramel-400 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shrink-0 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Download ZIP Vercel</span>
+        </button>
+      </div>
+
+      <div class="bg-white border border-cream-300 rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="font-display text-lg font-bold text-espresso-900">20 QR Code Meja Pelanggan</h3>
+            <p class="text-xs text-espresso-700/75">Cetak atau tempelkan QR berikut di masing-masing meja (Meja 01 – Meja 20).</p>
+          </div>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 border border-cream-300 text-xs font-bold text-espresso-900 flex items-center gap-1.5">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Cetak QR</span>
+          </button>
+        </div>
+        <div id="qr-codes-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODAL 1: ITEM CUSTOMIZATION BOTTOM SHEET
+       ========================================================= -->
+  <div id="modal-item-custom" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center bg-espresso-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-cream-50 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-cream-200 shadow-2xl overflow-hidden animate-pop">
+      <div class="relative h-48 bg-cream-200">
+        <img id="custom-item-img" src="" alt="" class="w-full h-full object-cover" />
+        <button onclick="closeCustomModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-espresso-900/75 text-white flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <span id="custom-item-cat" class="text-[11px] font-bold uppercase tracking-wider text-caramel-600">CATEGORY</span>
+          <h3 id="custom-item-name" class="font-display text-xl font-bold text-espresso-900">Nama Menu</h3>
+          <p id="custom-item-desc" class="text-xs text-espresso-700/80 mt-1">Deskripsi menu</p>
+          <p id="custom-item-price" class="text-base font-extrabold text-caramel-600 mt-2">Rp 0</p>
+        </div>
+
+        <div id="custom-drink-options" class="space-y-3">
+          <div>
+            <p class="text-xs font-bold text-espresso-900 mb-1.5">Penyajian</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="selectTemp('Iced')" id="opt-temp-iced" class="temp-btn py-2 rounded-xl border-2 border-espresso-900 bg-espresso-900 text-cream-50 text-xs font-bold">Iced (Dingin)</button>
+              <button type="button" onclick="selectTemp('Hot')" id="opt-temp-hot" class="temp-btn py-2 rounded-xl border border-cream-300 bg-white text-espresso-900 text-xs font-bold">Hot (Panas)</button>
+            </div>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-espresso-900 mb-1.5">Tingkat Gula</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectSugar('Normal Sugar')" id="opt-sugar-normal" class="sugar-btn py-2 rounded-xl border-2 border-espresso-900 bg-espresso-900 text-cream-50 text-[11px] font-bold">Normal</button>
+              <button type="button" onclick="selectSugar('Less Sugar')" id="opt-sugar-less" class="sugar-btn py-2 rounded-xl border border-cream-300 bg-white text-espresso-900 text-[11px] font-bold">Less Sugar</button>
+              <button type="button" onclick="selectSugar('No Sugar')" id="opt-sugar-no" class="sugar-btn py-2 rounded-xl border border-cream-300 bg-white text-espresso-900 text-[11px] font-bold">No Sugar</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold text-espresso-900 mb-1">Catatan Tambahan (Opsional)</p>
+          <input id="custom-item-note" type="text" placeholder="Contoh: Sedikit es, tanpa kayu manis..."
+            class="w-full px-3.5 py-2 rounded-xl bg-white border border-cream-300 text-xs focus:outline-none focus:border-caramel-500" />
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <div class="flex items-center gap-3 bg-cream-100 border border-cream-300 rounded-2xl px-3 py-1.5">
+            <button type="button" onclick="changeCustomQty(-1)" class="w-7 h-7 rounded-lg bg-white font-bold text-espresso-900">-</button>
+            <span id="custom-item-qty" class="font-extrabold text-sm w-5 text-center">1</span>
+            <button type="button" onclick="changeCustomQty(1)" class="w-7 h-7 rounded-lg bg-espresso-900 text-white font-bold">+</button>
+          </div>
+          <button type="button" onclick="confirmAddToCart()"
+            class="flex-1 ml-3 py-3 rounded-2xl bg-espresso-900 hover:bg-espresso-800 text-cream-50 text-xs sm:text-sm font-extrabold shadow-md active:scale-98 transition">
+            Tambah ke Keranjang
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: CART & CHECKOUT MODAL
+       ========================================================= -->
+  <div id="modal-cart" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center bg-espresso-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-cream-50 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-cream-200 shadow-2xl max-h-[90vh] flex flex-col animate-pop">
+      <div class="p-5 border-b border-cream-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-xl font-bold text-espresso-900">Keranjang Pesanan</h3>
+          <p class="text-xs text-caramel-600 font-bold" id="cart-modal-table-label">Meja 01</p>
+        </div>
+        <button onclick="closeCartModal()" class="w-9 h-9 rounded-full bg-cream-100 flex items-center justify-center text-espresso-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="cart-items-list" class="p-5 overflow-y-auto flex-1 space-y-3"></div>
+
+      <div class="p-5 border-t border-cream-200 bg-cream-100/70 space-y-3">
+        <div>
+          <label class="text-xs font-bold text-espresso-900 block mb-1">Nama Pemesan (Opsional)</label>
+          <input id="customer-name-input" type="text" placeholder="Masukkan nama Anda..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm focus:outline-none focus:border-caramel-500" />
+        </div>
+        <div class="flex items-center justify-between text-sm font-bold text-espresso-900">
+          <span>Total Pembayaran</span>
+          <span id="cart-modal-total" class="font-display text-xl text-caramel-600">Rp 0</span>
+        </div>
+        <button onclick="submitCustomerOrder()"
+          class="w-full py-3.5 rounded-2xl bg-espresso-900 hover:bg-espresso-800 text-cream-50 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 active:scale-99 transition">
+          <i data-lucide="send" class="w-4 h-4 text-caramel-400"></i>
+          <span>Pesan Sekarang ke Dapur</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: POP-UP NOTIFIKASI KONFIRMASI & PEMBAYARAN
+       ========================================================= -->
+  <div id="modal-order-popup" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-espresso-900/60 backdrop-blur-xs p-4">
+    <div class="bg-cream-50 w-full max-w-sm rounded-3xl border-2 border-caramel-400 p-6 text-center shadow-2xl animate-pop space-y-4">
+      <div class="w-16 h-16 rounded-full bg-amber-100 text-caramel-600 flex items-center justify-center mx-auto shadow-inner">
+        <i data-lucide="bell-ring" class="w-8 h-8"></i>
+      </div>
+      <div>
+        <span id="popup-table-badge" class="px-3 py-1 rounded-full bg-espresso-900 text-cream-50 text-xs font-bold">Meja 01</span>
+        <h3 class="font-display text-xl font-bold text-espresso-900 mt-3 leading-snug">
+          Silahkan Tunggu, untuk lakukan Konfirmasi &amp; Pembayaran.
+        </h3>
+        <p class="text-xs text-espresso-700/80 mt-2 leading-relaxed">
+          Pesanan Anda sudah masuk ke layar Barista. Barista kami akan segera menuju meja Anda untuk konfirmasi pesanan &amp; pembayaran.
+        </p>
+      </div>
+      <div class="pt-1 flex flex-col gap-2">
+        <button onclick="closeOrderPopup(); openTrackerModal();"
+          class="w-full py-3 rounded-2xl bg-espresso-900 hover:bg-espresso-800 text-cream-50 text-xs font-extrabold transition">
+          Pantau Status Pesanan
+        </button>
+        <button onclick="closeOrderPopup()"
+          class="w-full py-2.5 rounded-2xl bg-cream-100 hover:bg-cream-200 text-espresso-900 text-xs font-bold transition">
+          Kembali ke Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: ORDER TRACKER MODAL (CUSTOMER)
+       ========================================================= -->
+  <div id="modal-tracker" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center bg-espresso-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-cream-50 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-cream-200 shadow-2xl max-h-[85vh] flex flex-col animate-pop">
+      <div class="p-5 border-b border-cream-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-xl font-bold text-espresso-900">Status Pesanan Anda</h3>
+          <p class="text-xs text-caramel-600 font-bold" id="tracker-table-label">Meja 01</p>
+        </div>
+        <button onclick="closeTrackerModal()" class="w-9 h-9 rounded-full bg-cream-100 flex items-center justify-center text-espresso-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="tracker-orders-list" class="p-5 overflow-y-auto flex-1 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 5: ADD NEW MENU MODAL (ADMIN)
+       ========================================================= -->
+  <div id="modal-add-menu" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-espresso-900/50 backdrop-blur-xs p-4">
+    <div class="bg-cream-50 w-full max-w-md rounded-3xl border border-cream-200 p-5 shadow-2xl animate-pop space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold text-espresso-900">Tambah Menu Baru</h3>
+        <button onclick="closeAddMenuModal()" class="w-8 h-8 rounded-full bg-cream-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="new-menu-name" type="text" placeholder="Nama Menu (contoh: Dirty Matcha)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm" />
+      <select id="new-menu-cat" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm">
+        <option value="BEST DEAL COMBO">BEST DEAL COMBO</option>
+        <option value="COFFEE">COFFEE</option>
+        <option value="FRUITY COFFEE SERIES">FRUITY COFFEE SERIES</option>
+        <option value="NON-COFFEE">NON-COFFEE</option>
+        <option value="PASTRY & CRUMBS">PASTRY &amp; CRUMBS</option>
+      </select>
+      <input id="new-menu-price" type="number" placeholder="Harga (contoh: 28000)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm" />
+      <input id="new-menu-desc" type="text" placeholder="Deskripsi singkat menu..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm" />
+      <div>
+        <label class="text-xs font-bold text-espresso-900 block mb-1">Foto Produk</label>
+        <input id="new-menu-photo" type="file" accept="image/*" class="w-full text-xs" />
+      </div>
+      <button onclick="saveNewMenu()" class="w-full py-3 rounded-2xl bg-espresso-900 text-cream-50 text-xs font-extrabold">Simpan Menu Permanen</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. DEFAULT CATALOG WITH PRE-SORTED & CROPPED IMAGES
+    // =========================================================
+    const DEFAULT_MENU = [
+      // BEST DEAL COMBO (Cropped from Best Deal Poster)
+      { id: 'combo-1', name: 'Combo 1: Signature Aren + Saltbread Original', category: 'BEST DEAL COMBO', price: 30000, image: 'images/combo-1.jpg', badge: 'BEST SELLER', isDrink: true, desc: 'Paket hemat kopi susu gula aren favorit dengan Saltbread Original hangat.' },
+      { id: 'combo-2', name: 'Combo 2: Berry Good + Soes Vanilla', category: 'BEST DEAL COMBO', price: 32000, image: 'images/combo-2.jpg', badge: 'BEST DEAL', isDrink: true, desc: 'Kesegaran Berry Good dipadukan dengan kue Soes Vanilla lembut.' },
+      { id: 'combo-3', name: 'Combo 3: Too Late + Banana Bread', category: 'BEST DEAL COMBO', price: 28000, image: 'images/combo-3.jpg', badge: 'BEST DEAL', isDrink: true, desc: 'Oops! Too Late (Hot/Iced) ditemani sepotong Banana Bread manis.' },
+      { id: 'combo-4', name: 'Combo 4: Pure Black + Garlic Creamcheese Saltbread', category: 'BEST DEAL COMBO', price: 40000, image: 'images/combo-4.jpg', badge: 'BEST DEAL', isDrink: true, desc: 'Pure Black (Ice/Hot) dengan Garlic Creamcheese Saltbread gurih.' },
+      { id: 'combo-5', name: 'Combo 5: Oops! Signature + Cookie', category: 'BEST DEAL COMBO', price: 30000, image: 'images/combo-5.jpg', badge: 'BEST DEAL', isDrink: true, desc: 'Kopi susu andalan Oops! Signature plus Soft Chocochip Cookie.' },
+      { id: 'combo-6', name: 'Combo 6: Matcha Latte + Cookie', category: 'BEST DEAL COMBO', price: 36000, image: 'images/combo-6.jpg', badge: 'BEST DEAL', isDrink: true, desc: 'Matcha Latte creamy berpadu dengan Soft Chocochip Cookie.' },
+
+      // COFFEE (Including Dirty Missu & Dirty Blanc)
+      { id: 'coffee-dirty-missu', name: 'Dirty Missu', category: 'COFFEE', price: 28000, image: 'images/dirty-missu.jpg', badge: 'DIRTY SERIES', isDrink: true, desc: 'Espresso pekat dituang perlahan di atas krim tiramisu lembut dengan taburan kakao.' },
+      { id: 'coffee-dirty-blanc', name: 'Dirty Blanc', category: 'COFFEE', price: 28000, image: 'images/dirty-blanc.jpg', badge: 'DIRTY SERIES', isDrink: true, desc: 'Perpaduan kontras espresso hangat di atas susu dingin creamy khas Dirty Blanc.' },
+      { id: 'coffee-cappuccino', name: 'Cappucino', category: 'COFFEE', price: 22000, image: 'images/cappuccino.jpg', badge: '', isDrink: true, desc: 'Espresso klasik dengan tekstur foam susu lembut dan taburan cokelat.' },
+      { id: 'coffee-pure-black', name: 'Oops! Pure Black', category: 'COFFEE', price: 18000, image: 'images/pure-black.jpg', badge: '', isDrink: true, desc: 'Americano hitam murni dari biji kopi pilihan dengan aroma bersih.' },
+      { id: 'coffee-too-late', name: 'Oops! Too Late', category: 'COFFEE', price: 20000, image: 'images/too-late.jpg', badge: '', isDrink: true, desc: 'Cafe latte seimbang antara espresso house blend dan susu segar.' },
+      { id: 'coffee-oreo', name: 'Oops! Coffee Oreo', category: 'COFFEE', price: 25000, image: 'images/coffee-oreo.jpg', badge: '', isDrink: true, desc: 'Kopi susu creamy dengan remahan biskuit Oreo renyah.' },
+      { id: 'coffee-vanilla-cloud', name: 'Oops! Vanilla Cloud', category: 'COFFEE', price: 24000, image: 'images/vanilla-cloud.jpg', badge: '', isDrink: true, desc: 'Kopi susu vanilla lembut dengan lapisan foam awan di atasnya.' },
+      { id: 'coffee-so-dirty', name: 'Oops! So dirty', category: 'COFFEE', price: 25000, image: 'images/so-dirty.jpg', badge: 'DIRTY SERIES', isDrink: true, desc: 'Sensasi dirty latte dengan aliran espresso kaya rasa tanpa es.' },
+      { id: 'coffee-japanese', name: 'Japanese Iced Coffee', category: 'COFFEE', price: 22000, image: 'images/japanese-iced.jpg', badge: '', isDrink: true, desc: 'Manual brew seduh dingin metode Jepang yang segar dan aromatik.' },
+      { id: 'coffee-caramelized', name: 'Oops! Caramelized', category: 'COFFEE', price: 24000, image: 'images/caramelized.jpg', badge: '', isDrink: true, desc: 'Kopi susu dengan saus karamel panggang manis dan gurih.' },
+      { id: 'coffee-butterscotch', name: 'Oops! Buttershoot', category: 'COFFEE', price: 25000, image: 'images/butterscotch.jpg', badge: '', isDrink: true, desc: 'Kopi susu butterscotch creamy dengan aroma mentega karamel.' },
+      { id: 'coffee-salty-mistake', name: 'Oops! Salty Mistake', category: 'COFFEE', price: 25000, image: 'images/salty-mistake.jpg', badge: 'FAVORITE', isDrink: true, desc: 'Perpaduan unik kopi susu karamel dengan sentuhan sea salt cream.' },
+      { id: 'coffee-signature-aren', name: 'Oops! Signature Aren', category: 'COFFEE', price: 22000, image: 'images/signature-aren.jpg', badge: 'BEST SELLER', isDrink: true, desc: 'Kopi susu gula aren organik khas Oops! yang legit dan creamy.' },
+      { id: 'coffee-signature', name: 'Oops! Signature', category: 'COFFEE', price: 23000, image: 'images/oops-signature.jpg', badge: 'SIGNATURE', isDrink: true, desc: 'Racikan kopi susu rahasia andalan Oops! Coffee & Crumbs.' },
+      { id: 'coffee-black-spark', name: 'Black Spark', category: 'COFFEE', price: 23000, image: 'images/black-spark.jpg', badge: '', isDrink: true, desc: 'Espresso dingin dengan soda sparkling dan kesegaran sitrus.' },
+      { id: 'coffee-passion-brew', name: 'Passion Brew', category: 'COFFEE', price: 24000, image: 'images/passion-brew.jpg', badge: '', isDrink: true, desc: 'Seduhan kopi dingin berpadu dengan kesegaran markisa tropis.' },
+
+      // FRUITY COFFEE SERIES
+      { id: 'fruity-mont-blanc', name: 'Mont Blanc', category: 'FRUITY COFFEE SERIES', price: 26000, image: 'images/mont-blanc.jpg', badge: 'RECOMMENDED', isDrink: true, desc: 'Cold brew aromatik berlapis krim dingin lembut dengan sentuhan jeruk.' },
+      { id: 'fruity-berry-cloud', name: 'Berry Cloud', category: 'FRUITY COFFEE SERIES', price: 26000, image: 'images/berry-cloud.jpg', badge: '', isDrink: true, desc: 'Kopi segar berpadu dengan saus stroberi dan cloud foam lembut.' },
+      { id: 'fruity-pine-tropicana', name: 'Pine Tropicana', category: 'FRUITY COFFEE SERIES', price: 25000, image: 'images/pine-tropicana.jpg', badge: '', isDrink: true, desc: 'Kombinasi kopi hitam dingin dengan kesegaran nanas tropis.' },
+      { id: 'fruity-apple-cloud', name: 'Apple Cloud', category: 'FRUITY COFFEE SERIES', price: 25000, image: 'images/apple-cloud.jpg', badge: '', isDrink: true, desc: 'Kesegaran sari apel berpadu dengan espresso dan krim lembut.' },
+      { id: 'fruity-peach-blossom', name: 'Peach Blossom', category: 'FRUITY COFFEE SERIES', price: 25000, image: 'images/peach-blossom.jpg', badge: '', isDrink: true, desc: 'Kopi dingin ringan dengan aroma buah persik yang menyegarkan.' },
+      { id: 'fruity-berry-good', name: 'Berry Good', category: 'FRUITY COFFEE SERIES', price: 25000, image: 'images/berry-good.jpg', badge: '', isDrink: true, desc: 'Perpaduan manis asam buah beri dengan karakter kopi yang ringan.' },
+
+      // NON-COFFEE
+      { id: 'non-chocolate', name: 'Chocolate', category: 'NON-COFFEE', price: 22000, image: 'images/chocolate.jpg', badge: '', isDrink: true, desc: 'Cokelat premium pekat yang creamy untuk pecinta non-kopi.' },
+      { id: 'non-green-thai-tea', name: 'Green Thai Tea', category: 'NON-COFFEE', price: 20000, image: 'images/green-thai-tea.jpg', badge: '', isDrink: true, desc: 'Teh hijau Thailand autentik dengan susu kental yang harum.' },
+      { id: 'non-thai-tea', name: 'Thai Tea', category: 'NON-COFFEE', price: 20000, image: 'images/thai-tea.jpg', badge: '', isDrink: true, desc: 'Teh tarik khas Thailand klasik yang manis dan menyegarkan.' },
+      { id: 'non-matcha-latte', name: 'Matcha Latte', category: 'NON-COFFEE', price: 25000, image: 'images/matcha-latte.jpg', badge: 'FAVORITE', isDrink: true, desc: 'Pure matcha Jepang berpadu dengan susu segar creamy.' },
+      { id: 'non-lemon-squash', name: 'Lemon Squash', category: 'NON-COFFEE', price: 18000, image: 'images/lemon-squash.jpg', badge: '', isDrink: true, desc: 'Minuman soda lemon dingin yang menyegarkan dahaga.' },
+      { id: 'non-oreo-overload', name: 'Oreo Overload', category: 'NON-COFFEE', price: 24000, image: 'images/oreo-overload.jpg', badge: '', isDrink: true, desc: 'Susu segar creamy dengan taburan melimpah biskuit Oreo.' },
+
+      // PASTRY & CRUMBS
+      { id: 'pastry-saltbread-ori', name: 'Saltbread Original', category: 'PASTRY & CRUMBS', price: 15000, image: 'images/salt-bread-original.jpg', badge: 'FRESH BAKED', isDrink: false, desc: 'Roti mentega renyah di luar dan lembut di dalam dengan taburan sea salt.' },
+      { id: 'pastry-saltbread-ham', name: 'Saltbread Ham & Moza', category: 'PASTRY & CRUMBS', price: 22000, image: 'images/salt-bread-ham.jpg', badge: '', isDrink: false, desc: 'Saltbread gurih berisi smoked beef ham dan keju mozzarella leleh.' },
+      { id: 'pastry-soes-vanilla', name: 'Soes Vanilla', category: 'PASTRY & CRUMBS', price: 14000, image: 'images/soes-vanilla.jpg', badge: '', isDrink: false, desc: 'Kue sus renyah dengan isian vla vanilla melimpah.' },
+      { id: 'pastry-soes-coklat', name: 'Soes Coklat', category: 'PASTRY & CRUMBS', price: 14000, image: 'images/soes-coklat.jpg', badge: '', isDrink: false, desc: 'Kue sus renyah dengan isian krim cokelat lumer.' },
+      { id: 'pastry-cookie', name: 'Soft Chocochip Cookie', category: 'PASTRY & CRUMBS', price: 15000, image: 'images/cookies.jpg', badge: '', isDrink: false, desc: 'Kukis panggang lembut dengan lelehan dark chocolate chips.' },
+      { id: 'pastry-brownies', name: 'Fudgy Brownies', category: 'PASTRY & CRUMBS', price: 18000, image: 'images/brownies.jpg', badge: '', isDrink: false, desc: 'Brownies cokelat pekat bertekstur fudgy.' }
+    ];
+
+    // =========================================================
+    // 2. INDEXEDDB + LOCALSTORAGE PERMANENT STORAGE ENGINE
+    // =========================================================
+    const DB_NAME = 'OopsCoffeeDB_v3';
+    const STORE_NAME = 'appdata';
+    let menuItems = [];
+    let orders = [];
+    let cart = [];
+    let currentTable = 'Meja 01';
+    let activeCategory = 'SEMUA';
+    let currentCustomItem = null;
+    let customTemp = 'Iced';
+    let customSugar = 'Normal Sugar';
+    let customQty = 1;
+    let lastKnownOrderCount = 0;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGet(key) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+      } catch { return null; }
+    }
+
+    async function dbSet(key, val) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(val, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch { return false; }
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatFullIndonesianDate(dateObj = new Date()) {
+      const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      return `${days[dateObj.getDay()]}, ${dateObj.getDate()} ${months[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+    }
+
+    async function initAppState() {
+      // Load menu permanently from IndexedDB
+      const savedMenu = await dbGet('menuItems');
+      if (savedMenu && Array.isArray(savedMenu) && savedMenu.length > 0) {
+        menuItems = savedMenu;
+      } else {
+        menuItems = JSON.parse(JSON.stringify(DEFAULT_MENU));
+        await dbSet('menuItems', menuItems);
+      }
+
+      // Check midnight rollover for daily orders
+      checkMidnightReset();
+      const savedOrders = JSON.parse(localStorage.getItem('oops_orders_' + getTodayKey()) || '[]');
+      orders = savedOrders;
+      lastKnownOrderCount = orders.length;
+
+      // Setup 20 tables (Meja 01 - Meja 20)
+      const params = new URLSearchParams(window.location.search);
+      const qTable = params.get('table');
+      const selector = document.getElementById('table-selector');
+      selector.innerHTML = '';
+      for (let i = 1; i <= 20; i++) {
+        const tLabel = `Meja ${String(i).padStart(2, '0')}`;
+        const opt = document.createElement('option');
+        opt.value = tLabel;
+        opt.textContent = tLabel;
+        selector.appendChild(opt);
+      }
+      if (qTable) {
+        const num = parseInt(qTable.replace(/\D/g, ''), 10);
+        if (num >= 1 && num <= 20) currentTable = `Meja ${String(num).padStart(2, '0')}`;
+      }
+      selector.value = currentTable;
+      updateTableLabels();
+
+      // Check URL mode
+      if (params.get('mode') === 'staff' && sessionStorage.getItem('oops_staff_unlocked') === '1') {
+        unlockUIOnly();
+        switchMode('staff');
+      } else if (sessionStorage.getItem('oops_staff_unlocked') === '1') {
+        unlockUIOnly();
+      }
+
+      renderCategoryTabs();
+      renderCustomerMenu();
+      renderKitchenOrders();
+      renderAdminMenu();
+      render20QRCodes();
+      updateLiveClockAndRollover();
+      lucide.createIcons();
+    }
+
+    function checkMidnightReset() {
+      const today = getTodayKey();
+      const lastDate = localStorage.getItem('oops_active_date');
+      if (lastDate && lastDate !== today) {
+        // Automatic rollover past 12:00 AM (00:00) -> fresh empty view for new day
+        orders = [];
+      }
+      localStorage.setItem('oops_active_date', today);
+    }
+
+    function updateLiveClockAndRollover() {
+      const el = document.getElementById('live-date-display');
+      if (el) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        el.textContent = `${formatFullIndonesianDate(now)} • ${timeStr} WIB`;
+      }
+      const today = getTodayKey();
+      if (localStorage.getItem('oops_active_date') !== today) {
+        localStorage.setItem('oops_active_date', today);
+        orders = [];
+        lastKnownOrderCount = 0;
+        renderKitchenOrders();
+        updateTrackerBadge();
+      }
+    }
+    setInterval(updateLiveClockAndRollover, 1000);
+
+    // Cross-tab real-time synchronization
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'oops_orders_' + getTodayKey()) {
+        const updated = JSON.parse(e.newValue || '[]');
+        if (updated.length > lastKnownOrderCount) {
+          playBaristaChime(false);
+        }
+        orders = updated;
+        lastKnownOrderCount = orders.length;
+        renderKitchenOrders();
+        renderTrackerModal();
+        updateTrackerBadge();
+      }
+    });
+
+    // =========================================================
+    // 3. BARISTA AUDIO CHIME (WEB AUDIO API)
+    // =========================================================
+    function playBaristaChime(isTest = false) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [880, 1174.66, 1318.51]; // A5 -> D6 -> E6 pleasant barista bell
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.6);
+        });
+      } catch (err) {
+        console.warn('Audio chime blocked until user interaction:', err);
+      }
+    }
+
+    // =========================================================
+    // 4. SIDEBAR & PASSWORD PROTECTION ("YosuaGanteng")
+    // =========================================================
+    function toggleSidebar(open) {
+      const overlay = document.getElementById('sidebar-overlay');
+      const drawer = document.getElementById('sidebar-drawer');
+      if (open) {
+        overlay.classList.remove('hidden');
+        requestAnimationFrame(() => drawer.classList.remove('-translate-x-full'));
+      } else {
+        drawer.classList.add('-translate-x-full');
+        setTimeout(() => overlay.classList.add('hidden'), 280);
+      }
+    }
+
+    function unlockUIOnly() {
+      document.getElementById('staff-lock-box').classList.add('hidden');
+      document.getElementById('staff-unlocked-links').classList.remove('hidden');
+    }
+
+    function unlockStaffPortal() {
+      const input = document.getElementById('staff-pass-input').value.trim();
+      const errEl = document.getElementById('staff-pass-error');
+      if (input === 'YosuaGanteng') {
+        errEl.classList.add('hidden');
+        sessionStorage.setItem('oops_staff_unlocked', '1');
+        unlockUIOnly();
+        playBaristaChime(true);
+        switchMode('staff');
+        setStaffTab('kitchen');
+        toggleSidebar(false);
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function lockStaffPortal() {
+      sessionStorage.removeItem('oops_staff_unlocked');
+      document.getElementById('staff-pass-input').value = '';
+      document.getElementById('staff-lock-box').classList.remove('hidden');
+      document.getElementById('staff-unlocked-links').classList.add('hidden');
+      switchMode('customer');
+      toggleSidebar(false);
+    }
+
+    function switchMode(mode) {
+      const custView = document.getElementById('view-customer');
+      const staffView = document.getElementById('view-staff');
+      const custCtrl = document.getElementById('customer-header-controls');
+      const staffCtrl = document.getElementById('staff-header-controls');
+      const floatBar = document.getElementById('floating-cart-bar');
+
+      if (mode === 'staff') {
+        if (sessionStorage.getItem('oops_staff_unlocked') !== '1') {
+          toggleSidebar(true);
+          return;
+        }
+        custView.classList.add('hidden');
+        custCtrl.classList.add('hidden');
+        floatBar.classList.add('hidden');
+        staffView.classList.remove('hidden');
+        staffCtrl.classList.remove('hidden');
+        renderKitchenOrders();
+      } else {
+        staffView.classList.add('hidden');
+        staffCtrl.classList.add('hidden');
+        custView.classList.remove('hidden');
+        custCtrl.classList.remove('hidden');
+        updateFloatingCartBar();
+      }
+      lucide.createIcons();
+    }
+
+    function setStaffTab(tab) {
+      ['kitchen', 'menu', 'qr'].forEach(t => {
+        document.getElementById('staff-tab-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === tab) {
+          btn.classList.add('bg-espresso-900', 'text-cream-50');
+          btn.classList.remove('text-espresso-900', 'hover:bg-cream-200');
+        } else {
+          btn.classList.remove('bg-espresso-900', 'text-cream-50');
+          btn.classList.add('text-espresso-900', 'hover:bg-cream-200');
+        }
+      });
+      if (tab === 'qr') render20QRCodes();
+      if (tab === 'menu') renderAdminMenu();
+      if (tab === 'kitchen') renderKitchenOrders();
+      lucide.createIcons();
+    }
+
+    // =========================================================
+    // 5. CUSTOMER MENU, CART & ORDER FLOW
+    // =========================================================
+    function onTableChange(val) {
+      currentTable = val;
+      updateTableLabels();
+      updateTrackerBadge();
+    }
+
+    function updateTableLabels() {
+      document.getElementById('hero-table-label').textContent = currentTable;
+      document.getElementById('cart-bar-table').textContent = currentTable;
+      document.getElementById('cart-modal-table-label').textContent = currentTable;
+      document.getElementById('tracker-table-label').textContent = currentTable;
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function renderCategoryTabs() {
+      const cats = ['SEMUA', 'BEST DEAL COMBO', 'COFFEE', 'FRUITY COFFEE SERIES', 'NON-COFFEE', 'PASTRY & CRUMBS'];
+      const container = document.getElementById('category-tabs');
+      container.innerHTML = cats.map(c => {
+        const active = activeCategory === c;
+        return `<button onclick="selectCategory('${c}')"
+          class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+            active ? 'bg-espresso-900 text-cream-50 shadow-xs' : 'bg-white border border-cream-300 text-espresso-900 hover:bg-cream-100'
+          }">${c}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategoryTabs();
+      renderCustomerMenu();
+    }
+
+    function renderCustomerMenu() {
+      const q = (document.getElementById('customer-search').value || '').toLowerCase().trim();
+      const container = document.getElementById('customer-menu-container');
+      const categories = activeCategory === 'SEMUA'
+        ? ['BEST DEAL COMBO', 'COFFEE', 'FRUITY COFFEE SERIES', 'NON-COFFEE', 'PASTRY & CRUMBS']
+        : [activeCategory];
+
+      let html = '';
+      categories.forEach(cat => {
+        const filtered = menuItems.filter(item =>
+          item.category === cat &&
+          (item.name.toLowerCase().includes(q) || (item.desc || '').toLowerCase().includes(q))
+        );
+        if (filtered.length === 0) return;
+
+        html += `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display text-lg sm:text-xl font-bold text-espresso-900 tracking-tight">${cat}</h3>
+              <span class="text-[11px] font-bold text-caramel-600 bg-cream-100 px-2.5 py-0.5 rounded-full border border-cream-200">${filtered.length} Menu</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              ${filtered.map(item => `
+                <div onclick="openCustomModal('${item.id}')"
+                  class="card-hover cursor-pointer bg-white rounded-2xl sm:rounded-3xl border border-cream-200/90 overflow-hidden flex flex-col justify-between shadow-2xs">
+                  <div>
+                    <div class="relative aspect-[4/3] bg-cream-100 overflow-hidden">
+                      <img src="${item.image}" alt="${item.name}" loading="lazy"
+                        onerror="this.src='https://placehold.co/400x300/F1E4D1/351F11?text=Oops!'"
+                        class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
+                      ${item.badge ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-espresso-900/90 text-cream-50 text-[10px] font-extrabold tracking-wide">${item.badge}</span>` : ''}
+                    </div>
+                    <div class="p-3 sm:p-3.5">
+                      <h4 class="font-bold text-xs sm:text-sm text-espresso-900 line-clamp-2 leading-snug">${item.name}</h4>
+                      <p class="text-[11px] text-espresso-700/70 line-clamp-2 mt-1 leading-relaxed">${item.desc || ''}</p>
+                    </div>
+                  </div>
+                  <div class="px-3 pb-3 sm:px-3.5 sm:pb-3.5 flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-xs sm:text-sm text-caramel-600">${formatRupiah(item.price)}</span>
+                    <button type="button" class="w-8 h-8 rounded-xl bg-espresso-900 text-cream-50 flex items-center justify-center shadow-xs">
+                      <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html || `<div class="text-center py-12 text-sm text-espresso-700/70">Menu tidak ditemukan. Coba kata kunci lain.</div>`;
+      lucide.createIcons();
+    }
+
+    function openCustomModal(id) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      currentCustomItem = item;
+      customTemp = 'Iced';
+      customSugar = 'Normal Sugar';
+      customQty = 1;
+
+      document.getElementById('custom-item-img').src = item.image;
+      document.getElementById('custom-item-cat').textContent = item.category;
+      document.getElementById('custom-item-name').textContent = item.name;
+      document.getElementById('custom-item-desc').textContent = item.desc || '';
+      document.getElementById('custom-item-price').textContent = formatRupiah(item.price);
+      document.getElementById('custom-item-note').value = '';
+      document.getElementById('custom-item-qty').textContent = '1';
+
+      const drinkOpts = document.getElementById('custom-drink-options');
+      drinkOpts.classList.toggle('hidden', item.isDrink === false);
+      selectTemp('Iced');
+      selectSugar('Normal Sugar');
+
+      document.getElementById('modal-item-custom').classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('modal-item-custom').classList.add('hidden');
+    }
+
+    function selectTemp(t) {
+      customTemp = t;
+      ['Iced', 'Hot'].forEach(opt => {
+        const el = document.getElementById('opt-temp-' + opt.toLowerCase());
+        if (opt === t) {
+          el.className = 'temp-btn py-2 rounded-xl border-2 border-espresso-900 bg-espresso-900 text-cream-50 text-xs font-bold';
+        } else {
+          el.className = 'temp-btn py-2 rounded-xl border border-cream-300 bg-white text-espresso-900 text-xs font-bold';
+        }
+      });
+    }
+
+    function selectSugar(s) {
+      customSugar = s;
+      const map = { 'Normal Sugar': 'normal', 'Less Sugar': 'less', 'No Sugar': 'no' };
+      Object.entries(map).forEach(([label, key]) => {
+        const el = document.getElementById('opt-sugar-' + key);
+        if (label === s) {
+          el.className = 'sugar-btn py-2 rounded-xl border-2 border-espresso-900 bg-espresso-900 text-cream-50 text-[11px] font-bold';
+        } else {
+          el.className = 'sugar-btn py-2 rounded-xl border border-cream-300 bg-white text-espresso-900 text-[11px] font-bold';
+        }
+      });
+    }
+
+    function changeCustomQty(delta) {
+      customQty = Math.max(1, customQty + delta);
+      document.getElementById('custom-item-qty').textContent = customQty;
+    }
+
+    function confirmAddToCart() {
+      if (!currentCustomItem) return;
+      const note = document.getElementById('custom-item-note').value.trim();
+      const variant = currentCustomItem.isDrink !== false ? `${customTemp}, ${customSugar}` : 'Regular';
+      cart.push({
+        cartId: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        id: currentCustomItem.id,
+        name: currentCustomItem.name,
+        price: currentCustomItem.price,
+        qty: customQty,
+        variant,
+        note
+      });
+      closeCustomModal();
+      updateFloatingCartBar();
+    }
+
+    function updateFloatingCartBar() {
+      const bar = document.getElementById('floating-cart-bar');
+      const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+      const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      if (totalQty > 0 && !document.getElementById('view-customer').classList.contains('hidden')) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-bar-count').textContent = totalQty;
+        document.getElementById('cart-bar-total').textContent = formatRupiah(totalPrice);
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function openCartModal() {
+      renderCartItems();
+      document.getElementById('modal-cart').classList.remove('hidden');
+    }
+
+    function closeCartModal() {
+      document.getElementById('modal-cart').classList.add('hidden');
+    }
+
+    function renderCartItems() {
+      const list = document.getElementById('cart-items-list');
+      if (cart.length === 0) {
+        list.innerHTML = `<p class="text-center text-sm text-espresso-700/70 py-8">Keranjang masih kosong.</p>`;
+        document.getElementById('cart-modal-total').textContent = 'Rp 0';
+        return;
+      }
+      list.innerHTML = cart.map((item, idx) => `
+        <div class="bg-white border border-cream-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="font-bold text-sm text-espresso-900">${item.name}</h4>
+            <p class="text-[11px] text-caramel-600 font-semibold">${item.variant}${item.note ? ' • ' + item.note : ''}</p>
+            <p class="text-xs font-extrabold text-espresso-900 mt-1">${formatRupiah(item.price * item.qty)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="updateCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-cream-100 font-bold text-xs">-</button>
+            <span class="text-xs font-extrabold w-4 text-center">${item.qty}</span>
+            <button onclick="updateCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-espresso-900 text-white font-bold text-xs">+</button>
+          </div>
+        </div>
+      `).join('');
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      document.getElementById('cart-modal-total').textContent = formatRupiah(total);
+    }
+
+    function updateCartQty(idx, delta) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCartItems();
+      updateFloatingCartBar();
+    }
+
+    // FLOW STEP: Customer submits order -> Sound plays -> Pop-up appears
+    function submitCustomerOrder() {
+      if (cart.length === 0) return;
+      const customerName = document.getElementById('customer-name-input').value.trim() || 'Pelanggan';
+      const now = new Date();
+      const newOrder = {
+        id: 'ORD-' + String(Math.floor(1000 + Math.random() * 9000)),
+        table: currentTable,
+        customerName,
+        items: JSON.parse(JSON.stringify(cart)),
+        total: cart.reduce((s, i) => s + i.price * i.qty, 0),
+        status: 'waiting_confirmation', // Flow: Barista mengunjungi pembeli untuk konfirmasi & pembayaran
+        dateKey: getTodayKey(),
+        dateFull: formatFullIndonesianDate(now),
+        time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        timestamp: now.getTime()
+      };
+
+      orders.unshift(newOrder);
+      lastKnownOrderCount = orders.length;
+      localStorage.setItem('oops_orders_' + getTodayKey(), JSON.stringify(orders));
+
+      // Trigger incoming order sound chime
+      playBaristaChime(false);
+
+      cart = [];
+      updateFloatingCartBar();
+      closeCartModal();
+      updateTrackerBadge();
+      renderKitchenOrders();
+
+      // Show required pop-up message
+      document.getElementById('popup-table-badge').textContent = newOrder.table;
+      document.getElementById('modal-order-popup').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeOrderPopup() {
+      document.getElementById('modal-order-popup').classList.add('hidden');
+    }
+
+    function updateTrackerBadge() {
+      const tableOrders = orders.filter(o => o.table === currentTable && o.status !== 'completed');
+      const badge = document.getElementById('active-order-badge');
+      if (tableOrders.length > 0) {
+        badge.textContent = tableOrders.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function openTrackerModal() {
+      renderTrackerModal();
+      document.getElementById('modal-tracker').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeTrackerModal() {
+      document.getElementById('modal-tracker').classList.add('hidden');
+    }
+
+    function renderTrackerModal() {
+      const list = document.getElementById('tracker-orders-list');
+      const myOrders = orders.filter(o => o.table === currentTable);
+      if (myOrders.length === 0) {
+        list.innerHTML = `<p class="text-center text-sm text-espresso-700/70 py-8">Belum ada pesanan aktif untuk ${currentTable}.</p>`;
+        return;
+      }
+      const statusLabels = {
+        waiting_confirmation: { label: 'Menunggu Barista Konfirmasi & Pembayaran', color: 'bg-amber-100 text-amber-800' },
+        preparing: { label: 'Terkonfirmasi • Pesanan Sedang Dibuat', color: 'bg-caramel-500/20 text-espresso-900' },
+        completed: { label: 'Pesanan Sudah Diantar (Selesai)', color: 'bg-emerald-100 text-emerald-800' }
+      };
+      list.innerHTML = myOrders.map(o => {
+        const st = statusLabels[o.status] || statusLabels.waiting_confirmation;
+        return `
+          <div class="bg-white border border-cream-200 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-display font-bold text-sm text-espresso-900">${o.id} • ${o.time}</span>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.color}">${st.label}</span>
+            </div>
+            <ul class="text-xs text-espresso-800 space-y-1 border-t border-cream-100 pt-2">
+              ${o.items.map(i => `<li><strong>${i.qty}x</strong> ${i.name} <span class="text-espresso-700/70">(${i.variant})</span></li>`).join('')}
+            </ul>
+            <div class="flex justify-between text-xs font-extrabold pt-1 border-t border-cream-100">
+              <span>Total</span>
+              <span class="text-caramel-600">${formatRupiah(o.total)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // 6. STAFF KITCHEN LIVE & DAILY EXCEL EXPORT
+    // =========================================================
+    function renderKitchenOrders() {
+      const grid = document.getElementById('kitchen-orders-grid');
+      const waiting = orders.filter(o => o.status === 'waiting_confirmation').length;
+      const preparing = orders.filter(o => o.status === 'preparing').length;
+      const completed = orders.filter(o => o.status === 'completed').length;
+      const revenue = orders.filter(o => o.status !== 'waiting_confirmation').reduce((s, o) => s + o.total, 0);
+
+      document.getElementById('kpi-waiting').textContent = waiting;
+      document.getElementById('kpi-preparing').textContent = preparing;
+      document.getElementById('kpi-completed').textContent = completed;
+      document.getElementById('kpi-revenue').textContent = formatRupiah(revenue);
+      document.getElementById('kitchen-pending-badge').textContent = waiting + preparing;
+
+      if (orders.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white border border-cream-200 rounded-3xl p-10 text-center space-y-2">
+            <i data-lucide="coffee" class="w-10 h-10 text-caramel-400 mx-auto"></i>
+            <p class="font-display text-lg font-bold text-espresso-900">Belum Ada Pesanan Masuk Hari Ini</p>
+            <p class="text-xs text-espresso-700/70">Pesanan baru dari QR meja pelanggan akan muncul otomatis di sini beserta bel notifikasi.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      grid.innerHTML = orders.map(o => {
+        const isWaiting = o.status === 'waiting_confirmation';
+        const isPreparing = o.status === 'preparing';
+        return `
+          <div class="bg-white border-2 ${isWaiting ? 'border-amber-400 new-order-pulse' : isPreparing ? 'border-caramel-500' : 'border-cream-200 opacity-85'} rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-cream-200">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-3.5 py-1.5 rounded-2xl bg-espresso-900 text-cream-50 font-display font-bold text-base">${o.table}</span>
+                  <div>
+                    <p class="text-xs font-extrabold text-espresso-900">${o.customerName} (${o.id})</p>
+                    <p class="text-[11px] text-espresso-700/70">Masuk pukul ${o.time}</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  isWaiting ? 'bg-amber-100 text-amber-800' : isPreparing ? 'bg-caramel-500/20 text-espresso-900' : 'bg-emerald-100 text-emerald-800'
+                }">
+                  ${isWaiting ? '1. Konfirmasi & Bayar' : isPreparing ? '2. Sedang Dibuat' : '3. Selesai Diantar'}
+                </span>
+              </div>
+
+              <div class="py-3 space-y-2">
+                ${o.items.map(i => `
+                  <div class="flex items-start justify-between text-xs bg-cream-50 p-2.5 rounded-xl border border-cream-200/70">
+                    <div>
+                      <p class="font-extrabold text-espresso-900">${i.qty}x ${i.name}</p>
+                      <p class="text-[11px] text-caramel-600 font-semibold">${i.variant}${i.note ? ' • Catatan: ' + i.note : ''}</p>
+                    </div>
+                    <span class="font-bold text-espresso-900">${formatRupiah(i.price * i.qty)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-cream-200 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] text-espresso-700/70">Total Tagihan</p>
+                <p class="font-display text-lg font-bold text-espresso-900">${formatRupiah(o.total)}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                ${isWaiting ? `
+                  <button onclick="advanceOrderStatus('${o.id}', 'preparing')"
+                    class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs transition">
+                    Konfirmasi &amp; Terima Bayar
+                  </button>
+                ` : ''}
+                ${isPreparing ? `
+                  <button onclick="advanceOrderStatus('${o.id}', 'completed')"
+                    class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs transition">
+                    Pesanan Dibuat &amp; Diantar
+                  </button>
+                ` : ''}
+                ${o.status === 'completed' ? `
+                  <span class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> Selesai (END)
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function advanceOrderStatus(orderId, nextStatus) {
+      const idx = orders.findIndex(o => o.id === orderId);
+      if (idx === -1) return;
+      orders[idx].status = nextStatus;
+      localStorage.setItem('oops_orders_' + getTodayKey(), JSON.stringify(orders));
+      renderKitchenOrders();
+      updateTrackerBadge();
+    }
+
+    function exportDailyOrdersExcel() {
+      if (typeof XLSX === 'undefined') {
+        alert('Library Excel sedang dimuat, silakan coba beberapa detik lagi.');
+        return;
+      }
+      const rows = [];
+      orders.forEach(o => {
+        o.items.forEach(item => {
+          rows.push({
+            'Tanggal': o.dateFull || getTodayKey(),
+            'Waktu': o.time,
+            'ID Order': o.id,
+            'No Meja': o.table,
+            'Nama Pemesan': o.customerName,
+            'Menu': item.name,
+            'Varian': item.variant,
+            'Catatan': item.note || '-',
+            'Qty': item.qty,
+            'Harga Satuan (Rp)': item.price,
+            'Subtotal (Rp)': item.price * item.qty,
+            'Status': o.status === 'completed' ? 'Selesai Diantar' : o.status === 'preparing' ? 'Sedang Dibuat' : 'Menunggu Konfirmasi'
+          });
+        });
+      });
+
+      if (rows.length === 0) {
+        rows.push({
+          'Tanggal': formatFullIndonesianDate(),
+          'Waktu': '-',
+          'ID Order': '-',
+          'No Meja': '-',
+          'Nama Pemesan': 'Belum ada transaksi hari ini',
+          'Menu': '-',
+          'Varian': '-',
+          'Catatan': '-',
+          'Qty': 0,
+          'Harga Satuan (Rp)': 0,
+          'Subtotal (Rp)': 0,
+          'Status': '-'
+        });
+      }
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Laporan Harian');
+      XLSX.writeFile(wb, `Laporan_Penjualan_OopsCoffee_${getTodayKey()}.xlsx`);
+    }
+
+    function clearOrderHistory() {
+      if (!confirm('Hapus seluruh riwayat pesanan hari ini di Dapur Live?')) return;
+      orders = [];
+      lastKnownOrderCount = 0;
+      localStorage.setItem('oops_orders_' + getTodayKey(), JSON.stringify([]));
+      renderKitchenOrders();
+      updateTrackerBadge();
+    }
+
+    // =========================================================
+    // 7. ADMIN MENU & PERMANENT PHOTO UPLOAD
+    // =========================================================
+    function renderAdminMenu() {
+      const container = document.getElementById('admin-menu-list');
+      container.innerHTML = menuItems.map((item, idx) => `
+        <div class="bg-white border border-cream-200 rounded-2xl p-3.5 flex gap-3.5 items-center">
+          <img src="${item.image}" alt="${item.name}" class="w-20 h-20 rounded-xl object-cover bg-cream-100 shrink-0 border border-cream-200" />
+          <div class="flex-1 min-w-0">
+            <span class="text-[10px] font-bold uppercase text-caramel-600">${item.category}</span>
+            <h4 class="font-bold text-sm text-espresso-900 truncate">${item.name}</h4>
+            <p class="text-xs font-extrabold text-espresso-800 mt-0.5">${formatRupiah(item.price)}</p>
+            <div class="flex items-center gap-2 mt-2">
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 border border-cream-300 text-[11px] font-bold text-espresso-900">
+                Ganti Foto
+                <input type="file" accept="image/*" class="hidden" onchange="uploadItemPhoto(${idx}, this.files[0])" />
+              </label>
+              <button onclick="deleteMenuItem(${idx})" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 text-[11px] font-bold">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function uploadItemPhoto(idx, file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        menuItems[idx].image = e.target.result;
+        await dbSet('menuItems', menuItems);
+        renderAdminMenu();
+        renderCustomerMenu();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openAddMenuModal() {
+      document.getElementById('modal-add-menu').classList.remove('hidden');
+    }
+    function closeAddMenuModal() {
+      document.getElementById('modal-add-menu').classList.add('hidden');
+    }
+
+    async function saveNewMenu() {
+      const name = document.getElementById('new-menu-name').value.trim();
+      const category = document.getElementById('new-menu-cat').value;
+      const price = parseInt(document.getElementById('new-menu-price').value, 10) || 20000;
+      const desc = document.getElementById('new-menu-desc').value.trim();
+      const file = document.getElementById('new-menu-photo').files[0];
+      if (!name) return alert('Nama menu wajib diisi.');
+
+      const finalizeAdd = async (imgSrc) => {
+        menuItems.unshift({
+          id: 'custom-' + Date.now(),
+          name,
+          category,
+          price,
+          image: imgSrc,
+          badge: 'NEW',
+          isDrink: category !== 'PASTRY & CRUMBS',
+          desc
+        });
+        await dbSet('menuItems', menuItems);
+        closeAddMenuModal();
+        renderAdminMenu();
+        renderCustomerMenu();
+      };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => finalizeAdd(e.target.result);
+        reader.readAsDataURL(file);
+      } else {
+        finalizeAdd('images/oops-signature.jpg');
+      }
+    }
+
+    async function deleteMenuItem(idx) {
+      if (!confirm('Hapus menu "' + menuItems[idx].name + '"?')) return;
+      menuItems.splice(idx, 1);
+      await dbSet('menuItems', menuItems);
+      renderAdminMenu();
+      renderCustomerMenu();
+    }
+
+    async function resetDefaultMenu() {
+      if (!confirm('Kembalikan daftar menu dan foto ke pengaturan awal?')) return;
+      menuItems = JSON.parse(JSON.stringify(DEFAULT_MENU));
+      await dbSet('menuItems', menuItems);
+      renderAdminMenu();
+      renderCustomerMenu();
+    }
+
+    // =========================================================
+    // 8. 20 QR CODE GENERATOR & VERCEL-READY ZIP BUILDER
+    // =========================================================
+    function render20QRCodes() {
+      const grid = document.getElementById('qr-codes-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      const baseUrl = window.location.origin + window.location.pathname;
+
+      for (let i = 1; i <= 20; i++) {
+        const numStr = String(i).padStart(2, '0');
+        const label = `Meja ${numStr}`;
+        const url = `${baseUrl}?table=${numStr}`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-cream-50 border border-cream-300 rounded-2xl p-3 flex flex-col items-center text-center gap-2';
+        card.innerHTML = `
+          <span class="px-3 py-1 rounded-full bg-espresso-900 text-cream-50 font-display font-bold text-xs">${label}</span>
+          <div id="qr-box-${numStr}" class="p-2 bg-white rounded-xl border border-cream-200"></div>
+        `;
+        grid.appendChild(card);
+
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(document.getElementById(`qr-box-${numStr}`), {
+            text: url,
+            width: 110,
+            height: 110,
+            colorDark: '#351F11',
+            colorLight: '#FFFFFF'
+          });
+        }
+      }
+    }
+
+    async function downloadVercelZip() {
+      if (typeof JSZip === 'undefined') return alert('JSZip belum siap.');
+      const zip = new JSZip();
+      const imgFolder = zip.folder('images');
+      imgFolder.file('.gitkeep', '');
+
+      // Pack any newly uploaded dataURL images into images/ folder
+      const clonedMenu = JSON.parse(JSON.stringify(menuItems));
+      for (let i = 0; i < clonedMenu.length; i++) {
+        const m = clonedMenu[i];
+        if (m.image && m.image.startsWith('data:image/')) {
+          const base64Data = m.image.split(',')[1];
+          const filename = `${m.id}.jpg`;
+          imgFolder.file(filename, base64Data, { base64: true });
+          m.image = `images/${filename}`;
+        }
+      }
+
+      const exportedHtml = document.documentElement.outerHTML.replace(
+        /const DEFAULT_MENU = \[[\s\S]*?\];/,
+        `const DEFAULT_MENU = ${JSON.stringify(clonedMenu, null, 2)};`
+      );
+
+      zip.file('index.html', '<!DOCTYPE html>
+' + exportedHtml);
+      zip.file('vercel.json', JSON.stringify({
+        cleanUrls: true,
+        trailingSlash: false,
+        headers: [
+          {
+            source: '/images/(.*)',
+            headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
+          }
+        ]
+      }, null, 2));
+      zip.file('README.md', '# Oops! Coffee & Crumbs — Digital Menu Ordering System
+
+Siap di-deploy langsung ke Vercel atau di-push ke GitHub.
+- Folder `images/` berisi seluruh foto menu & paket Best Deal Combo.
+- Akses Staf & Admin: Buka sidebar kiri atas dan masukkan kata kunci `YosuaGanteng`.
+');
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'oops-coffee-vercel-ready.zip';
+      a.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', initAppState);
+  </script>
+</body>
+</html>
